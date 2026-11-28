@@ -119,6 +119,12 @@ tr.new td{animation:flash 1.4s ease-out}
 html.hard .easyonly{display:none!important}
 html.easy .hardonly{display:none!important}
 .step:disabled{opacity:.4}
+.uses{display:flex;flex-wrap:wrap;gap:6px}
+.uses span{background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px 10px;font-size:14px}
+.uses .eur{border-color:var(--g);color:var(--dg);font-weight:700}
+.limits{display:flex;flex-direction:column;gap:6px}
+.lim{display:flex;align-items:baseline;gap:10px;font-size:16px}
+.lim .num{font-size:24px;font-weight:600;color:var(--dg);min-width:52px;text-align:right}
 .sendbar{display:flex;flex-direction:column;gap:8px}
 .sendbar .btn{font-size:20px;padding:14px}
 @media (max-width:820px){.game,.lin{grid-template-columns:1fr}.entry{grid-template-columns:1fr 1fr}.entry .nm{grid-column:1 / span 2}}
@@ -244,24 +250,24 @@ html.easy .hardonly{display:none!important}
     <h1>Dein Küchenplan</h1>
     <div class="small">Schieb die Regler. Ganze Portionen, mehr Gewinn ist besser.</div>
   </div>
+  <div class="card hardonly limits">
+    <b>Heute hat die Küche</b>
+    <div class="lim"><span class="num">120</span><span>Min Kessel</span></div>
+    <div class="lim"><span class="num">182</span><span>Min Vorbereitung</span></div>
+    <div class="lim"><span class="num">50</span><span>Pilzportionen</span></div>
+    <div class="small">Jede Portion verbraucht etwas davon (steht unter dem Gericht). Mehr geht nicht. Du hast nur einen Versuch.</div>
+  </div>
   <div class="card dish">
-    <div class="drow"><b>Pilzrisotto <span class="small num">4 € pro Portion</span></b><span class="dval num" id="v-a">0</span></div>
+    <div class="drow"><b>Pilzrisotto</b><span class="dval num" id="v-a">0</span></div>
+    <div class="uses"><span class="eur">+4 €</span><span>Kessel 2 Min</span><span>Vorbereitung 1 Min</span><span>1 Pilzportion</span></div>
     <input type="range" id="p-a" min="0" max="60" step="1" value="0" aria-label="Portionen Risotto">
     <div class="row"><button class="step" data-d="a" data-s="-1" aria-label="Risotto minus">−</button><span class="small">fein einstellen</span><button class="step" data-d="a" data-s="1" aria-label="Risotto plus">+</button></div>
   </div>
   <div class="card dish">
-    <div class="drow"><b>Grießbrei <span class="small num">3 € pro Portion</span></b><span class="dval num" id="v-b">0</span></div>
+    <div class="drow"><b>Grießbrei</b><span class="dval num" id="v-b">0</span></div>
+    <div class="uses"><span class="eur">+3 €</span><span>Kessel 1 Min</span><span>Vorbereitung 3 Min</span></div>
     <input type="range" id="p-b" min="0" max="70" step="1" value="0" aria-label="Portionen Grießbrei">
     <div class="row"><button class="step" data-d="b" data-s="-1" aria-label="Grießbrei minus">−</button><span class="small">fein einstellen</span><button class="step" data-d="b" data-s="1" aria-label="Grießbrei plus">+</button></div>
-  </div>
-  <div class="card hardonly" style="display:flex;flex-direction:column;gap:8px">
-    <b>Die Küche schafft</b>
-    <div class="rules">
-      <div><span>Kessel: max. 120 Min</span><span class="num">Risotto 2 · Grießbrei 1</span></div>
-      <div><span>Vorbereitung: max. 182 Min</span><span class="num">Risotto 1 · Grießbrei 3</span></div>
-      <div><span>Pilze</span><span class="num">max. 50 Risotto</span></div>
-    </div>
-    <div class="small">Kopfrechnen erlaubt, Taschenrechner auch. Du hast nur einen Versuch.</div>
   </div>
   <div class="card easyonly" style="display:flex;flex-direction:column;gap:12px">
     <div class="meter" id="m-k"><div class="top"><span>Kessel</span><span class="num"></span></div><div class="bar"><i></i></div></div>
