@@ -126,6 +126,18 @@ html.easy .hardonly{display:none!important}
 .lim{display:flex;align-items:baseline;gap:10px;font-size:16px}
 .lim .num{font-size:24px;font-weight:600;color:var(--dg);min-width:52px;text-align:right}
 #splot line,#splot polyline,#splot rect,#splot circle{vector-effect:non-scaling-stroke}
+.qz-q{font-size:clamp(22px,2.6vw,32px);font-weight:800;line-height:1.25;text-wrap:balance}
+.qz-opts{display:grid;gap:12px}
+.qz-opt{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) 60px;gap:14px;align-items:center;background:var(--bg);border:3px solid var(--line);border-radius:6px;padding:14px 16px}
+.qz-l{font-size:22px;font-weight:800}
+.qz-bar{height:18px;border-radius:9px;background:var(--line);overflow:hidden}
+.qz-bar i{display:block;height:100%;width:0;background:var(--g);transition:width .4s}
+.qz-c{font-size:26px;font-weight:600;text-align:right}
+.qz-opt.right{border-color:var(--g);background:var(--g-soft)}
+.qz-opt.wrong{opacity:.45}
+.pq-btn{font:inherit;font-size:22px;font-weight:800;padding:22px 16px;border-radius:6px;background:var(--card);color:var(--ink);border:3px solid var(--line)}
+.pq-btn.sel{border-color:var(--g);background:var(--g-soft);color:var(--dg)}
+@media (max-width:820px){.qz-opt{grid-template-columns:1fr 60px}.qz-bar{grid-column:1 / span 2;grid-row:2}}
 .slist{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px;color:var(--muted)}
 .slist li.now{color:var(--dg);font-weight:700}
 .slist li.done{color:var(--ink)}
@@ -149,6 +161,7 @@ html.easy .hardonly{display:none!important}
     <button class="tab" role="tab" id="t-spiel" aria-selected="true" data-v="spiel"><span class="n">1</span>Spiel</button>
     <button class="tab" role="tab" id="t-lineal" aria-selected="false" data-v="lineal"><span class="n">2</span>Lineal</button>
     <button class="tab" role="tab" id="t-solver" aria-selected="false" data-v="solver"><span class="n">3</span>Solver</button>
+    <button class="tab" role="tab" id="t-quiz" aria-selected="false" data-v="quiz"><span class="n">4</span>Quiz</button>
   </div>
 
   <!-- 1 Spiel -->
@@ -209,6 +222,26 @@ html.easy .hardonly{display:none!important}
     </div>
   </section>
 
+  <!-- 4 Quiz -->
+  <section id="v-quiz" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="card" style="display:flex;flex-direction:column;gap:14px">
+      <div class="lbhead"><div class="cat" id="qz-k">Übung · Frage 1 von 3</div><div class="small" id="qz-n">0 Stimmen</div></div>
+      <div id="qz-q" class="qz-q"></div>
+      <div class="qz-opts">
+        <div class="qz-opt" id="qz-A"><div class="qz-l"></div><div class="qz-bar"><i></i></div><div class="qz-c num">0</div></div>
+        <div class="qz-opt" id="qz-B"><div class="qz-l"></div><div class="qz-bar"><i></i></div><div class="qz-c num">0</div></div>
+      </div>
+      <div class="verdict" id="qz-why" hidden></div>
+      <div class="solverbar">
+        <button class="btn" id="qz-start">Frage aufs Handy schicken</button>
+        <button class="btn ghost" id="qz-show">Auflösen</button>
+        <button class="btn ghost" id="qz-next">Nächste Frage</button>
+        <button class="btn ghost" id="qz-end">Quiz beenden</button>
+      </div>
+      <div class="small">Abstimmen per Handy (gleicher Link) oder per Handzeichen.</div>
+    </div>
+  </section>
+
   <!-- 3 Solver -->
   <section id="v-solver" class="lin" hidden>
     <div class="card" style="min-width:0">
@@ -238,6 +271,13 @@ html.easy .hardonly{display:none!important}
     <input type="text" id="j-name" maxlength="18" placeholder="z. B. Lisa" style="font-size:22px">
     <button class="btn" type="submit" style="font-size:20px;padding:14px">Los geht's</button>
   </form>
+  <div id="pquiz" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="cat" id="pq-k">Quiz</div>
+    <div class="qz-q" id="pq-q" style="font-size:22px"></div>
+    <button class="pq-btn" id="pq-A" type="button"></button>
+    <button class="pq-btn" id="pq-B" type="button"></button>
+    <div class="small" id="pq-msg" style="text-align:center">Tipp auf deine Antwort.</div>
+  </div>
   <div id="play" hidden style="display:flex;flex-direction:column;gap:16px">
   <div style="display:flex;flex-direction:column;gap:4px">
     <div class="cat" id="p-who">Mensa HTW · Montag</div>
@@ -293,6 +333,11 @@ function check(a,b){
   if(a>CAP.p) why.push("Pilze alle");
   return {k,v,eur,ok:why.length===0,why};
 }
+const QUIZ=[
+ {q:"Der Solver hat schon einen Plan mit 287 €. Ein Ast bringt höchstens 285 €. Was tun?",A:"Abschneiden",B:"Weiterrechnen",r:"A",why:"Abschneiden. Mehr als 285 € ist in dem Ast nicht drin, und 287 € gibt es schon. Rechnen lohnt sich nicht."},
+ {q:"Bester Plan bisher: 287 €. Ein Ast bringt höchstens 290 €. Was tun?",A:"Abschneiden",B:"Weiterrechnen",r:"B",why:"Weiterrechnen. In dem Ast könnte ein besserer Plan stecken, bis zu 290 €."},
+ {q:"Um 10 Uhr muss der Plan stehen. Bester Plan: 200 €, mehr als 210 € geht sicher nicht. Wie weit liegt er höchstens daneben?",A:"5 %",B:"10 %",r:"A",why:"5 %. Gap = (210 − 200) / 200 = 5 %. Gut genug, also Plan nehmen und kochen."}
+];
 const fmt=n=>n.toLocaleString("de-DE",{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2})+" €";
 const store={get(k,d){try{const s=localStorage.getItem(k);return s?JSON.parse(s):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 
@@ -329,7 +374,7 @@ function phoneRender(){
   document.getElementById("v-a").textContent=a; document.getElementById("v-b").textContent=b;
 }
 function joinShow(name){
-  document.getElementById("join").hidden=!!name; document.getElementById("play").hidden=!name;
+  phoneView();
   if(name) document.getElementById("p-who").textContent="Küchenchef "+name;
 }
 document.getElementById("join").addEventListener("submit",e=>{
@@ -351,12 +396,33 @@ function unlockSend(){store.set("ks-sent",0);sendBtn.disabled=false;sendBtn.text
   sendMsg.textContent="Neue Runde! Plan neu einstellen und abschicken.";}
 // Handy hört auf "Neue Runde" vom Beamer
 function onReset(t){ if(!EASY&&store.get("ks-sent",0)&&t*1000>store.get("ks-sent",0)) unlockSend(); }
+let pq=0, pqT=0, pqShow=false;
+function phoneView(){
+  const joined=!!store.get("ks-me","");
+  document.getElementById("join").hidden=joined;
+  document.getElementById("play").hidden=!joined||pq>0;
+  document.getElementById("pquiz").hidden=!joined||pq===0;
+  if(joined&&pq>0){const Q=QUIZ[pq-1];
+    document.getElementById("pq-k").textContent="Quiz · Frage "+pq+" von "+QUIZ.length;
+    document.getElementById("pq-q").textContent=Q.q;
+    ["A","B"].forEach(k=>{const b=document.getElementById("pq-"+k);b.textContent=Q[k];b.classList.toggle("sel",store.get("ks-v"+pq+"-"+pqT,"")===k);});
+    const mine=store.get("ks-v"+pq+"-"+pqT,""), msg=document.getElementById("pq-msg");
+    msg.textContent=pqShow?((mine===Q.r?"Richtig! ":mine?"Leider falsch. ":"")+Q.why):(mine?"Abgestimmt. Du kannst noch wechseln.":"Tipp auf deine Antwort.");
+    msg.style.fontSize=pqShow?"17px":""; msg.style.color=pqShow?(mine===Q.r?"var(--g)":"var(--ink)"):"";
+    ["A","B"].forEach(k=>document.getElementById("pq-"+k).disabled=pqShow);}
+}
+function onQuiz(q,t,show){ if(t<pqT) return; if(q!==pq||!show) pqShow=false; if(show) pqShow=true; else pqT=t; pq=q; if(isPhone()) phoneView(); }
+["A","B"].forEach(k=>document.getElementById("pq-"+k).addEventListener("click",()=>{
+  if(!pq) return; store.set("ks-v"+pq+"-"+pqT,k); phoneView();
+  sendLive({n:store.get("ks-me","Gast"),q:pq,v:k}).catch(()=>{document.getElementById("pq-msg").textContent="Senden hat nicht geklappt. Zeig per Handzeichen.";});
+}));
+function handleCtl(m,o){ if(o.reset)onReset(m.time); if(o.quiz!==undefined)onQuiz(+o.quiz||0,m.time,!!o.show); }
 if(isPhone()){
   fetch(NTFY+"/json?poll=1&since=3h").then(r=>r.text()).then(txt=>{
-    txt.split("\n").forEach(l=>{try{const m=JSON.parse(l);const o=JSON.parse(m.message);if(o.reset)onReset(m.time);}catch(e){}});
+    txt.split("\n").forEach(l=>{try{const m=JSON.parse(l);const o=JSON.parse(m.message);handleCtl(m,o);}catch(e){}});
   }).catch(()=>{});
   if(window.EventSource){const pes=new EventSource(NTFY+"/sse");
-    pes.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event!=="message")return;const o=JSON.parse(m.message);if(o.reset)onReset(m.time);}catch(err){}};}
+    pes.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event!=="message")return;const o=JSON.parse(m.message);handleCtl(m,o);}catch(err){}};}
 }
 function lockSend(){sendBtn.disabled=true;sendBtn.textContent="Plan abgegeben";
   [pa,pb].forEach(i=>i.disabled=true);document.querySelectorAll(".step").forEach(b=>b.disabled=true);}
@@ -377,7 +443,7 @@ document.querySelectorAll(".step").forEach(btn=>btn.addEventListener("click",()=
 phoneRender();
 
 // ---------- BEAMER: Reiter ----------
-const views=["spiel","lineal","solver"]; let view="spiel";
+const views=["spiel","lineal","solver","quiz"]; let view="spiel";
 function show(v){view=v;views.forEach(x=>{
   document.getElementById("v-"+x).hidden=x!==v;
   document.getElementById("t-"+x).setAttribute("aria-selected",x===v);
@@ -602,7 +668,7 @@ function renderLobby(){
 }
 function onMsg(txt){
   let o; try{o=JSON.parse(txt);}catch(e){return;}
-  if(!o||typeof o.id!=="string"||o.reset) return;
+  if(!o||typeof o.id!=="string"||o.reset||o.quiz!==undefined) return;
   const id=o.id.slice(0,16), name=String(o.n||"Gast").replace(/\s+/g," ").trim().slice(0,18)||"Gast";
   const cur=live[id]||{name};
   cur.name=name;
@@ -610,6 +676,7 @@ function onMsg(txt){
     const a=Math.round(+o.a), b=Math.round(+o.b);
     if(Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>=0&&a<1000&&b<1000){cur.a=a;cur.b=b;freshId=id;}
   }
+  if(o.q&&(o.v==="A"||o.v==="B")&&+o.q>=1&&+o.q<=QUIZ.length){ (votes[+o.q]=votes[+o.q]||{})[id]=o.v; live[id]=cur; renderLobby(); renderQuiz(); return; }
   live[id]=cur; renderLobby(); renderLB();
   setTimeout(()=>{if(freshId===id){freshId=null;}},1500);
 }
@@ -628,8 +695,29 @@ document.getElementById("round").addEventListener("click",()=>{
   store.set("ks-since-"+PIN,Math.floor(Date.now()/1000));
   fetch(NTFY,{method:"POST",body:JSON.stringify({id:"beamer",reset:1})}).catch(()=>{});
   live={}; plans=[]; store.set("ks-plans",plans); revealed=false; freshId=null;
-  renderLobby(); renderLB(); connect();
+  renderLobby(); renderLB(); votes={}; renderQuiz(); connect();
 });
+// ---------- Quiz (Beamer) ----------
+let qi=1, votes={}, qShown=false;
+function broadcast(o){o.id="beamer";return fetch(NTFY,{method:"POST",body:JSON.stringify(o)}).catch(()=>{});}
+function renderQuiz(){
+  const Q=QUIZ[qi-1], v=votes[qi]||{}, ids=Object.keys(v);
+  const cnt={A:0,B:0}; ids.forEach(id=>cnt[v[id]]++);
+  document.getElementById("qz-k").textContent="Übung · Frage "+qi+" von "+QUIZ.length;
+  document.getElementById("qz-n").textContent=ids.length+(ids.length===1?" Stimme":" Stimmen");
+  document.getElementById("qz-q").textContent=Q.q;
+  ["A","B"].forEach(k=>{const o=document.getElementById("qz-"+k);
+    o.querySelector(".qz-l").textContent=Q[k]; o.querySelector(".qz-c").textContent=cnt[k];
+    o.querySelector("i").style.width=(ids.length?cnt[k]/ids.length*100:0)+"%";
+    o.classList.toggle("right",qShown&&Q.r===k); o.classList.toggle("wrong",qShown&&Q.r!==k);});
+  const w=document.getElementById("qz-why"); w.hidden=!qShown; w.textContent=Q.why;
+  document.getElementById("qz-next").disabled=qi>=QUIZ.length;
+}
+document.getElementById("qz-start").addEventListener("click",()=>{broadcast({quiz:qi});});
+document.getElementById("qz-show").addEventListener("click",()=>{qShown=true;renderQuiz();broadcast({quiz:qi,show:1});});
+document.getElementById("qz-next").addEventListener("click",()=>{if(qi<QUIZ.length){qi++;qShown=false;renderQuiz();broadcast({quiz:qi});}});
+document.getElementById("qz-end").addEventListener("click",()=>{broadcast({quiz:0});qi=1;qShown=false;renderQuiz();});
+renderQuiz();
 connect();
 if(location.hash==="#lineal"||location.hash==="#solver") show(location.hash.slice(1));
 })();
