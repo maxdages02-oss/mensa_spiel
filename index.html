@@ -125,6 +125,10 @@ html.easy .hardonly{display:none!important}
 .limits{display:flex;flex-direction:column;gap:6px}
 .lim{display:flex;align-items:baseline;gap:10px;font-size:16px}
 .lim .num{font-size:24px;font-weight:600;color:var(--dg);min-width:52px;text-align:right}
+#splot line,#splot polyline,#splot rect,#splot circle{vector-effect:non-scaling-stroke}
+.slist{margin:0;padding-left:20px;display:grid;gap:4px;font-size:14px;color:var(--muted)}
+.slist li.now{color:var(--dg);font-weight:700}
+.slist li.done{color:var(--ink)}
 .sendbar{display:flex;flex-direction:column;gap:8px}
 .sendbar .btn{font-size:20px;padding:14px}
 @media (max-width:820px){.game,.lin{grid-template-columns:1fr}.entry{grid-template-columns:1fr 1fr}.entry .nm{grid-column:1 / span 2}}
@@ -206,32 +210,22 @@ html.easy .hardonly{display:none!important}
   </section>
 
   <!-- 3 Solver -->
-  <section id="v-solver" hidden style="display:flex;flex-direction:column;gap:16px">
-    <div class="solverbar">
-      <button class="btn" id="next">Nächster Schritt</button>
-      <button class="btn ghost" id="reset">Von vorn</button>
-      <span class="small" id="stepinfo">Schritt 0 von 4 · Pfeiltaste → geht auch</span>
+  <section id="v-solver" class="lin" hidden>
+    <div class="card" style="min-width:0">
+      <svg id="splot" viewBox="0 0 540 430" role="img" aria-label="Der Solver sucht die beste Lösung im Graphen"></svg>
     </div>
-    <div class="tree">
-      <div class="node root hide" id="n0">
-        <span class="k">Knoten 0 · LP-Relaxation (ohne Ganzzahl-Regel)</span>
-        <span class="v">35,6 | 48,8 → 288,80 €</span>
-        <span class="t">Nicht kochbar. Aber: mehr als 288,80 € geht sicher nicht. Das ist die <b>Schranke</b>.</span>
+    <div class="card slider" style="gap:12px">
+      <div class="cat" id="s-kicker">So geht der Solver vor</div>
+      <div class="big num" id="s-eur">0 €</div>
+      <div class="state edge" id="s-title">Start: nichts kochen</div>
+      <div id="s-text" class="small" style="font-size:16px;color:var(--ink)">Der Solver beginnt in der Ecke 0 | 0. Dann geht er von Ecke zu Ecke, solange es mehr Geld bringt.</div>
+      <div class="solverbar">
+        <button class="btn" id="next">Nächster Schritt</button>
+        <button class="btn ghost" id="reset">Von vorn</button>
       </div>
-      <div class="branch hide node" id="b1" style="background:transparent">Risotto ≤ 35</div>
-      <div class="branch hide node" id="b2" style="background:transparent">Risotto ≥ 36</div>
-      <div class="node hide" id="n1">
-        <span class="k">Knoten 1</span>
-        <span class="v">35 | 49 → 287 €</span>
-        <span class="t">Ganzzahlig. Beste bisher. Gap (288,80 − 287) / 287 ≈ 0,6 %.</span>
-      </div>
-      <div class="node hide" id="n2">
-        <span class="k">Knoten 2</span>
-        <span class="v">36 | 48 → 288 €</span>
-        <span class="t">Ganzzahlig und besser. Kein Ast mehr offen.</span>
-      </div>
+      <ol class="slist" id="slist"></ol>
+      <div class="small">Pfeiltaste → geht auch.</div>
     </div>
-    <div class="verdict hide node" id="verdict"></div>
   </section>
 </div>
 
@@ -307,7 +301,7 @@ const QS=new URLSearchParams(location.search);
 const PIN=(QS.get("pin")||"3011").replace(/[^0-9]/g,"").slice(0,6)||"3011";
 const TOPIC="kuechenchef-htw-k7q2-"+PIN;
 const NTFY="https://ntfy.sh/"+TOPIC;
-const EASY=QS.get("modus")==="leicht";
+const EASY=QS.get("modus")!=="schwer";
 document.documentElement.classList.add(EASY?"easy":"hard");
 const isPhone=()=>location.hash==="#handy"||QS.has("pin");
 function route(){
@@ -387,7 +381,7 @@ const views=["spiel","lineal","solver"]; let view="spiel";
 function show(v){view=v;views.forEach(x=>{
   document.getElementById("v-"+x).hidden=x!==v;
   document.getElementById("t-"+x).setAttribute("aria-selected",x===v);
-}); if(v==="lineal") drawPlot();}
+}); if(v==="lineal") drawPlot(); if(v==="solver") renderSolver(false);}
 document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>show(t.dataset.v)));
 
 // ---------- QR ----------
@@ -448,24 +442,26 @@ const X0=56,X1=520,Y0=380,Y1=20, XM=70, YM=80;
 const sx=x=>X0+x/XM*(X1-X0), sy=y=>Y0-y/YM*(Y0-Y1);
 const POLY=[[0,0],[50,0],[50,20],[35.6,48.8],[0,182/3]];
 function el(t,attrs,parent){const e=document.createElementNS(NS,t);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).append(e);return e;}
-let lineEl,dotsG,optEl;
-function drawPlot(){
-  if(svg.childNodes.length){updateLine();return;}
-  el("rect",{x:X0,y:Y1,width:X1-X0,height:Y0-Y1},el("clipPath",{id:"cp"}));
-  // Gitter + Achsen
-  for(let x=0;x<=XM;x+=10){el("line",{x1:sx(x),x2:sx(x),y1:Y0,y2:Y1,stroke:"var(--line)","stroke-width":1});el("text",{x:sx(x),y:Y0+20,"text-anchor":"middle","font-size":13,fill:"var(--muted)","font-family":"IBM Plex Mono, monospace"}).textContent=x;}
-  for(let y=0;y<=YM;y+=10){el("line",{x1:X0,x2:X1,y1:sy(y),y2:sy(y),stroke:"var(--line)","stroke-width":1});el("text",{x:X0-8,y:sy(y)+4,"text-anchor":"end","font-size":13,fill:"var(--muted)","font-family":"IBM Plex Mono, monospace"}).textContent=y;}
-  el("text",{x:X1,y:Y0+38,"text-anchor":"end","font-size":14,"font-weight":700,fill:"var(--ink)"}).textContent="Risotto";
-  el("text",{x:X0,y:Y1-6,"font-size":14,"font-weight":700,fill:"var(--ink)"}).textContent="Grießbrei";
-  // Fläche
-  el("polygon",{points:POLY.map(p=>sx(p[0])+","+sy(p[1])).join(" "),fill:"var(--g-soft)",stroke:"none"});
-  const g=el("g",{"clip-path":"url(#cp)"});
+let lineEl,dotsG,optEl,sDots;
+function base(S,cid){
+  el("rect",{x:X0,y:Y1,width:X1-X0,height:Y0-Y1},el("clipPath",{id:cid},S));
+  for(let x=0;x<=XM;x+=10){el("line",{x1:sx(x),x2:sx(x),y1:Y0,y2:Y1,stroke:"var(--line)","stroke-width":1},S);el("text",{x:sx(x),y:Y0+20,"text-anchor":"middle","font-size":13,fill:"var(--muted)","font-family":"IBM Plex Mono, monospace"},S).textContent=x;}
+  for(let y=0;y<=YM;y+=10){el("line",{x1:X0,x2:X1,y1:sy(y),y2:sy(y),stroke:"var(--line)","stroke-width":1},S);el("text",{x:X0-8,y:sy(y)+4,"text-anchor":"end","font-size":13,fill:"var(--muted)","font-family":"IBM Plex Mono, monospace"},S).textContent=y;}
+  el("text",{x:X1,y:Y0+38,"text-anchor":"end","font-size":14,"font-weight":700,fill:"var(--ink)"},S).textContent="Risotto";
+  el("text",{x:X0,y:Y1-6,"font-size":14,"font-weight":700,fill:"var(--ink)"},S).textContent="Grießbrei";
+  el("polygon",{points:POLY.map(p=>sx(p[0])+","+sy(p[1])).join(" "),fill:"var(--g-soft)",stroke:"none"},S);
+  const g=el("g",{"clip-path":"url(#"+cid+")"},S);
   el("line",{x1:sx(0),y1:sy(120),x2:sx(60),y2:sy(0),stroke:"var(--dg)","stroke-width":3},g);
   el("line",{x1:sx(0),y1:sy(182/3),x2:sx(182),y2:sy(0),stroke:"var(--g)","stroke-width":3},g);
   el("line",{x1:sx(50),y1:sy(0),x2:sx(50),y2:sy(YM),stroke:"var(--muted)","stroke-width":2,"stroke-dasharray":"6 5"},g);
-  el("text",{x:sx(55),y:sy(12),"font-size":14,"font-weight":700,fill:"var(--dg)"}).textContent="Kessel 120";
-  el("text",{x:sx(52),y:sy(70),"font-size":14,"font-weight":700,fill:"var(--muted)"}).textContent="Pilze 50";
-  el("text",{x:sx(3),y:sy(64),"font-size":14,"font-weight":700,fill:"var(--g)"}).textContent="Vorbereitung 182";
+  el("text",{x:sx(55),y:sy(12),"font-size":14,"font-weight":700,fill:"var(--dg)"},S).textContent="Kessel 120";
+  el("text",{x:sx(52),y:sy(70),"font-size":14,"font-weight":700,fill:"var(--muted)"},S).textContent="Pilze 50";
+  el("text",{x:sx(3),y:sy(64),"font-size":14,"font-weight":700,fill:"var(--g)"},S).textContent="Vorbereitung 182";
+  return g;
+}
+function drawPlot(){
+  if(svg.childNodes.length){updateLine();return;}
+  const g=base(svg,"cp");
   dotsG=el("g",{});
   lineEl=el("line",{stroke:"var(--bad)","stroke-width":4,"stroke-linecap":"round"},g);
   optEl=el("g",{opacity:0});
@@ -474,9 +470,10 @@ function drawPlot(){
   drawDots(); updateLine();
 }
 function drawDots(){
-  if(!dotsG) return; dotsG.textContent="";
+  [dotsG,sDots].forEach(G=>{ if(!G) return; G.textContent="";
   allPlans().forEach(p=>{const r=check(p.a,p.b); if(p.a>XM||p.b>YM) return;
-    el("circle",{cx:sx(p.a),cy:sy(p.b),r:6,fill:r.ok?"var(--dg)":"var(--bad)",stroke:"var(--bg)","stroke-width":2},dotsG);});
+    el("circle",{cx:sx(p.a),cy:sy(p.b),r:6,fill:r.ok?"var(--dg)":"var(--bad)",stroke:"var(--bg)","stroke-width":2,opacity:.75},G);}); });
+  if(sMarker) setZoom(curZ);
 }
 const cIn=document.getElementById("c");
 const MAXC=4*35.6+3*48.8; // 288,8
@@ -497,29 +494,99 @@ function updateLine(){
 cIn.addEventListener("input",updateLine);
 document.getElementById("snap").addEventListener("click",()=>{cIn.value=MAXC;updateLine();});
 
-// ---------- Solver ----------
-const STEPS=[["n0"],["b1","n1"],["b2","n2"],["verdict"]];
-let step=0;
-function best(){const ok=sorted().filter(p=>p.r.ok);return ok.length?ok[0]:null;}
-function renderSolver(){
-  ["n0","b1","b2","n1","n2","verdict"].forEach(id=>document.getElementById(id).classList.add("hide"));
-  for(let i=0;i<step;i++) STEPS[i].forEach(id=>document.getElementById(id).classList.remove("hide"));
-  document.getElementById("n1").classList.toggle("best",step===2);
-  document.getElementById("n2").classList.toggle("best",step>=3);
-  const b=best(), v=document.getElementById("verdict");
-  v.textContent="Bewiesen optimal: 36 Risotto | 48 Grießbrei = 288 €. Drei Rechnungen statt aller Möglichkeiten."+(b?" Bester im Saal: "+b.name+" mit "+fmt(b.r.eur)+(b.r.eur>=288?". Respekt, gleichauf mit dem Solver!":"."):"");
-  document.getElementById("stepinfo").textContent="Schritt "+step+" von 4 · Pfeiltaste → geht auch";
-  document.getElementById("next").disabled=step>=4;
+// ---------- Solver-Show ----------
+const ssvg=document.getElementById("splot");
+let nInt=0; for(let a=0;a<=60;a++)for(let b=0;b<=70;b++) if(check(a,b).ok) nInt++;
+const SSTEPS=[
+ {p:[0,0],eur:"0 €",t:"Start: nichts kochen",x:"Der Solver beginnt in der Ecke 0 | 0. Dann geht er von Ecke zu Ecke, solange es mehr Geld bringt.",k:"Simplex"},
+ {p:[50,0],eur:"200 €",t:"Ecke 1: nur Risotto",x:"Risotto bringt 4 € pro Portion, also erst mal Risotto. Bei 50 Portionen sind die Pilze alle.",k:"Simplex"},
+ {p:[50,20],eur:"260 €",t:"Ecke 2: Grießbrei dazu",x:"Pilze sind alle, also Grießbrei dazu, bis der Kessel voll ist.",k:"Simplex"},
+ {p:[35.6,48.8],eur:"288,80 €",t:"Ecke 3: das LP-Optimum",x:"Weniger Risotto, mehr Grießbrei bringt noch mehr. Jetzt sind Kessel und Vorbereitung voll. Keine Nachbar-Ecke ist besser: Mehr als 288,80 € geht nie. Aber 35,6 Portionen kann niemand kochen.",k:"LP-Relaxation",bad:1},
+ {p:[35.6,48.8],eur:"≤ 288,80 €",t:"Verzweigen",x:"Zwischen 35 und 36 Risotto gibt es keine ganze Zahl. Der Solver teilt: Risotto höchstens 35 (links) oder mindestens 36 (rechts). Der rote Streifen fliegt raus.",k:"Branch & Bound",branch:1,bad:1},
+ {p:[35,49],eur:"287 €",t:"Linker Ast: 35 | 49",x:"Ganzzahlig und erlaubt: 287 €. Das ist die beste Lösung bisher. Ab jetzt zählt nur noch, ob rechts mehr als 287 € drin ist.",k:"Branch & Bound",branch:1,ghost:[[35.6,48.8]]},
+ {p:[36,48],eur:"288 €",t:"Rechter Ast: 36 | 48",x:"Ganzzahlig und besser: 288 €. Kein Ast ist mehr offen. 288 € ist bewiesen optimal.",k:"Branch & Bound",branch:1,ghost:[[35.6,48.8],[35,49]],win:1},
+ {p:[36,48],eur:"288 €",t:"Fazit",x:"",k:"Ergebnis",branch:1,ghost:[[35.6,48.8],[35,49]],win:1,end:1}
+];
+let sBL,sBR,sLat,curZ=0; const FULL=[0,0,540,430];
+const ZR=(()=>{const x0=sx(29),x1=sx(43),w=x1-x0,h=w*430/540,yc=sy(48.5);return [x0,yc-h/2,w,h];})();
+let step=0, sMarker, sLabel, sTrail, sBranch, sGhost, sBuilt=false, anim=null;
+function buildSolver(){
+  if(sBuilt) return; sBuilt=true;
+  const g=base(ssvg,"cp2");
+  sBranch=el("g",{opacity:0},ssvg);
+  el("rect",{x:sx(0),y:Y1,width:sx(35)-sx(0),height:Y0-Y1,fill:"var(--g)",opacity:.08},sBranch);
+  el("rect",{x:sx(36),y:Y1,width:sx(XM)-sx(36),height:Y0-Y1,fill:"var(--g)",opacity:.08},sBranch);
+  el("rect",{x:sx(35),y:Y1,width:sx(36)-sx(35),height:Y0-Y1,fill:"var(--bad)",opacity:.35},sBranch);
+  sBL=el("text",{x:sx(35)-1,y:sy(55.5),"text-anchor":"end","font-weight":800,fill:"var(--dg)"},sBranch);sBL.textContent="Risotto ≤ 35";
+  sBR=el("text",{x:sx(36)+1,y:sy(55.5),"font-weight":800,fill:"var(--dg)"},sBranch);sBR.textContent="Risotto ≥ 36";
+  sLat=el("g",{},sBranch);
+  for(let a=27;a<=45;a++)for(let b=38;b<=60;b++) el("circle",{cx:sx(a),cy:sy(b),r:1,fill:check(a,b).ok?"var(--dg)":"var(--muted)",opacity:check(a,b).ok?.55:.25},sLat);
+  sDots=el("g",{},ssvg);
+  sTrail=el("polyline",{fill:"none",stroke:"var(--dg)","stroke-width":3,"stroke-dasharray":"8 6",points:""},ssvg);
+  sGhost=el("g",{},ssvg);
+  sMarker=el("circle",{r:11,fill:"var(--dg)",stroke:"var(--bg)","stroke-width":3},ssvg);
+  sLabel=el("text",{"font-size":16,"font-weight":800,"font-family":"IBM Plex Mono, monospace",fill:"var(--dg)"},ssvg);
+  const ol=document.getElementById("slist");
+  SSTEPS.forEach(st=>{const li=document.createElement("li");li.textContent=st.t;ol.append(li);});
+  drawDots();
 }
-document.getElementById("next").addEventListener("click",()=>{if(step<4){step++;renderSolver();}});
-document.getElementById("reset").addEventListener("click",()=>{step=0;renderSolver();});
+function fmtP(p){return String(p[0]).replace(".",",")+" | "+String(p[1]).replace(".",",");}
+function setZoom(z){curZ=z; const vb=FULL.map((v,i)=>v+(ZR[i]-v)*z); ssvg.setAttribute("viewBox",vb.join(" "));
+  const f=540/vb[2]; sMarker.dataset.f=f;
+  sLabel.setAttribute("font-size",16/f*(z>0.5?1.4:1)); sBL.setAttribute("font-size",14/f*(z>0.5?1.3:1)); sBR.setAttribute("font-size",14/f*(z>0.5?1.3:1));
+  [...sLat.children].forEach(c=>c.setAttribute("r",5/f));
+  sLat.setAttribute("opacity",z);
+  [...sGhost.children].forEach(c=>c.setAttribute("r",9/f*(z>0.5?1.6:1)));
+  [...sDots.children].forEach(c=>c.setAttribute("r",6/f*(z>0.5?1.5:1)));
+  sMarker.setAttribute("r",(+sMarker.dataset.r||11)/f*(z>0.5?1.5:1));
+}
+function place(p){sMarker.setAttribute("cx",sx(p[0]));sMarker.setAttribute("cy",sy(p[1]));
+  const f=+sMarker.dataset.f||1, off=16/f*(curZ>0.5?1.4:1);
+  const left=p[0]>40&&curZ<0.5; sLabel.setAttribute("x",sx(p[0])+(left?-off:off));sLabel.setAttribute("y",sy(p[1])-off);
+  sLabel.setAttribute("text-anchor",left?"end":"start"); sLabel.textContent=fmtP(p);}
+function renderSolver(animate){
+  buildSolver();
+  const st=SSTEPS[step];
+  document.getElementById("s-kicker").textContent=st.k;
+  document.getElementById("s-eur").textContent=st.eur;
+  document.getElementById("s-title").textContent=st.t;
+  let txt=st.x;
+  if(st.end){const b=best();txt="Der Solver hat 6 Schritte gebraucht. Mögliche ganzzahlige Pläne: "+nInt.toLocaleString("de-DE")+". Bei 1 000 Gerichten wären es mehr, als es Atome im Universum gibt. "+(b?"Bester im Saal: "+b.name+" mit "+fmt(b.r.eur)+(b.r.eur>=288?". Respekt, gleichauf mit dem Solver!":"."):"");}
+  document.getElementById("s-text").textContent=txt;
+  [...document.getElementById("slist").children].forEach((li,i)=>{li.className=i<step?"done":(i===step?"now":"");});
+  document.getElementById("next").disabled=step>=SSTEPS.length-1;
+  // Spur (Simplex-Weg bis Ecke 3)
+  const trail=SSTEPS.slice(0,Math.min(step,3)+1).map(x=>sx(x.p[0])+","+sy(x.p[1])).join(" ");
+  sTrail.setAttribute("points",trail); sTrail.setAttribute("opacity",step>=4?.35:1);
+  sBranch.setAttribute("opacity",st.branch?1:0);
+  sGhost.textContent="";
+  (st.ghost||[]).forEach(p=>el("circle",{cx:sx(p[0]),cy:sy(p[1]),r:8,fill:"none",stroke:"var(--muted)","stroke-width":2,"stroke-dasharray":"3 3"},sGhost));
+  const col=st.bad?"var(--bad)":(st.win?"var(--g)":"var(--dg)");
+  sMarker.setAttribute("fill",col); sLabel.setAttribute("fill",col);
+  sMarker.dataset.r=st.win?14:11;
+  const prev=step>0?SSTEPS[step-1].p:st.p;
+  if(anim) cancelAnimationFrame(anim);
+  const reduce=window.matchMedia&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const z0=curZ, z1=st.branch?1:0;
+  if(!animate||reduce){setZoom(z1);place(st.p);return;}
+  const t0=performance.now(), D=z0!==z1?1200:800;
+  const tick=t=>{const k=Math.min(1,(t-t0)/D), e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+    setZoom(z0+(z1-z0)*e);
+    place([+(prev[0]+(st.p[0]-prev[0])*e).toFixed(1),+(prev[1]+(st.p[1]-prev[1])*e).toFixed(1)]);
+    if(k<1) anim=requestAnimationFrame(tick); else place(st.p);};
+  anim=requestAnimationFrame(tick);
+}
+function best(){const ok=sorted().filter(p=>p.r.ok);return ok.length?ok[0]:null;}
+function go(d){const n=step+d; if(n<0||n>=SSTEPS.length) return; step=n; renderSolver(d>0);}
+document.getElementById("next").addEventListener("click",()=>go(1));
+document.getElementById("reset").addEventListener("click",()=>{step=0;renderSolver(false);});
 document.addEventListener("keydown",e=>{
   if(isPhone()||e.target.tagName==="INPUT") return;
-  if(view==="solver"&&(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" ")){e.preventDefault();if(step<4){step++;renderSolver();}}
-  if(view==="solver"&&(e.key==="ArrowLeft"||e.key==="PageUp")){e.preventDefault();if(step>0){step--;renderSolver();}}
+  if(view==="solver"&&(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" ")){e.preventDefault();go(1);}
+  if(view==="solver"&&(e.key==="ArrowLeft"||e.key==="PageUp")){e.preventDefault();go(-1);}
 });
 
-renderLB(); renderSolver();
+renderLB(); renderSolver(false);
 
 // ---------- Live-Verbindung (Beamer) ----------
 const liveEl=document.getElementById("live");
