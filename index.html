@@ -347,6 +347,7 @@ const PIN=(QS.get("pin")||"3011").replace(/[^0-9]/g,"").slice(0,6)||"3011";
 const TOPIC="kuechenchef-htw-k7q2-"+PIN;
 const NTFY="https://ntfy.sh/"+TOPIC;
 const EASY=QS.get("modus")!=="schwer";
+let pq=0, pqT=0, pqShow=false;
 document.documentElement.classList.add(EASY?"easy":"hard");
 const isPhone=()=>location.hash==="#handy"||QS.has("pin");
 function route(){
@@ -380,10 +381,10 @@ function joinShow(name){
 document.getElementById("join").addEventListener("submit",e=>{
   e.preventDefault(); const n=document.getElementById("j-name").value.trim().slice(0,18);
   if(!n){document.getElementById("j-name").focus();return;}
-  store.set("ks-me",n); joinShow(n); sendLive({n,join:1});
+  store.set("ks-me",n); joinShow(n); sendLive({n,join:1}).catch(()=>{});
 });
 const ME=store.get("ks-me","");
-joinShow(ME); if(ME&&isPhone()) sendLive({n:ME,join:1});
+joinShow(ME); if(ME&&isPhone()) sendLive({n:ME,join:1}).catch(()=>{});
 function myId(){let id=store.get("ks-id","");if(!id){id=Math.random().toString(36).slice(2,10);store.set("ks-id",id);}return id;}
 function sendLive(o){
   o.id=myId();
@@ -396,7 +397,6 @@ function unlockSend(){store.set("ks-sent",0);sendBtn.disabled=false;sendBtn.text
   sendMsg.textContent="Neue Runde! Plan neu einstellen und abschicken.";}
 // Handy hört auf "Neue Runde" vom Beamer
 function onReset(t){ if(!EASY&&store.get("ks-sent",0)&&t*1000>store.get("ks-sent",0)) unlockSend(); }
-let pq=0, pqT=0, pqShow=false;
 function phoneView(){
   const joined=!!store.get("ks-me","");
   document.getElementById("join").hidden=joined;
