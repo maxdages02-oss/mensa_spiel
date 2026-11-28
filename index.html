@@ -1,0 +1,533 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Küchenchef gegen Solver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Mono:wght@500;600&display=swap">
+<style>
+/* Layout: Beamer = Kopf + drei Reiter (Spiel, Lineal, Solver); Handy (#handy) = eine Spalte mit Reglern */
+:root{
+  --bg:#ffffff; --card:#f2f2f2; --ink:#262626; --muted:#6b6b6b;
+  --dg:#355300; --g:#588b00; --g-soft:rgba(88,139,0,.16); --bad:#b8321f; --bad-soft:rgba(184,50,31,.12);
+  --line:#d8dccf;
+  --f-head:"Archivo",Arial,Helvetica,sans-serif;
+  color-scheme:light;
+  --f-num:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+td.num{white-space:nowrap}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:var(--f-head);font-size:16px;line-height:1.45;
+  padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px));padding-block:20px 40px}
+.wrap{max-width:1180px;margin:0 auto;display:flex;flex-direction:column;gap:20px}
+h1,h2,h3{margin:0;text-wrap:balance}
+.cat{font-size:13px;font-weight:700;color:var(--muted);letter-spacing:.06em;text-transform:uppercase}
+h1{font-size:clamp(26px,4vw,40px);font-weight:800;line-height:1.1}
+.qa{font-size:18px}.qa b{color:var(--dg)}.qa span{color:var(--g)}
+.num{font-family:var(--f-num);font-variant-numeric:tabular-nums}
+.card{background:var(--card);border-radius:6px;padding:18px}
+button{font:inherit;cursor:pointer;border:0;border-radius:6px}
+button:focus-visible,input:focus-visible{outline:3px solid var(--g);outline-offset:2px}
+.btn{background:var(--g);color:#fff;font-weight:700;padding:10px 16px}
+.btn.ghost{background:transparent;color:var(--dg);box-shadow:inset 0 0 0 2px var(--g)}
+.btn:disabled{opacity:.4;cursor:default}
+input[type=number],input[type=text]{font:inherit;font-family:var(--f-num);padding:9px 10px;border:2px solid var(--line);border-radius:6px;background:var(--bg);color:var(--ink);min-width:0}
+
+/* Reiter */
+.tabs{display:flex;gap:8px;flex-wrap:wrap}
+.tab{background:var(--card);color:var(--ink);padding:10px 16px;font-weight:700;display:flex;gap:10px;align-items:center}
+.tab .n{width:26px;height:26px;border-radius:50%;background:var(--g);color:#fff;display:grid;place-items:center;font-size:14px}
+.tab[aria-selected="true"]{background:var(--dg);color:var(--bg)}
+.tab[aria-selected="true"] .n{background:var(--bg);color:var(--dg)}
+
+/* Spiel */
+.game{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:20px}
+.qrbox{display:flex;flex-direction:column;gap:12px;align-items:flex-start}
+#qr{background:#fff;padding:12px;border-radius:6px;line-height:0}
+#qr img,#qr canvas{width:220px;height:220px}
+.rules{display:grid;gap:6px;font-size:15px}
+.rules div{display:flex;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line);padding-bottom:4px}
+.entry{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:8px;align-items:end}
+.entry label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted);font-weight:700}
+table{width:100%;border-collapse:collapse;font-size:17px}
+th{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);text-align:left;padding:6px 8px}
+td{padding:9px 8px;border-top:1px solid var(--line)}
+td.r{text-align:right}
+tr.bad td{color:var(--bad);background:var(--bad-soft)}
+tr.top td{background:var(--g-soft);font-weight:700}
+tr.solver td{background:var(--dg);color:var(--bg);font-weight:800}
+.del{background:transparent;color:var(--muted);padding:2px 8px;font-size:18px}
+.empty{color:var(--muted);padding:18px 8px}
+.lbhead{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
+
+/* Lineal */
+.lin{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:20px;align-items:start}
+svg{width:100%;height:auto;display:block}
+.slider{display:flex;flex-direction:column;gap:8px}
+input[type=range]{width:100%;accent-color:var(--g)}
+.big{font-family:var(--f-num);font-size:44px;font-weight:600;color:var(--dg);line-height:1}
+.state{font-weight:700;font-size:18px}
+.state.ok{color:var(--g)}.state.out{color:var(--bad)}.state.edge{color:var(--dg)}
+
+/* Solver */
+.tree{display:grid;grid-template-columns:1fr 1fr;gap:16px 24px;position:relative}
+.node{background:var(--card);border-radius:6px;padding:14px 16px;display:flex;flex-direction:column;gap:4px;border:3px solid transparent;transition:opacity .35s,transform .35s}
+.node.root{grid-column:1 / span 2;justify-self:center;width:min(420px,100%)}
+.node.hide{opacity:0;transform:translateY(8px);pointer-events:none}
+.node.best{border-color:var(--g)}
+.node .k{font-size:12px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:.06em}
+.node .v{font-family:var(--f-num);font-size:26px;font-weight:600}
+.node .t{font-size:15px}
+.branch{font-family:var(--f-num);font-weight:600;color:var(--g);text-align:center}
+.verdict{background:var(--dg);color:var(--bg);border-radius:6px;padding:14px 18px;font-weight:700;font-size:19px}
+.solverbar{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* Handy */
+.phone{max-width:460px;margin:0 auto;display:flex;flex-direction:column;gap:16px}
+.dish{display:flex;flex-direction:column;gap:8px}
+.dish .row{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.drow{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.dval{font-size:34px;font-weight:600;color:var(--dg)}
+.dish input[type=range]{height:44px}
+.step{width:52px;height:52px;font-size:26px;font-weight:800;background:var(--g);color:#fff}
+.meter{display:flex;flex-direction:column;gap:4px}
+.meter .top{display:flex;justify-content:space-between;font-size:14px}
+.bar{height:12px;border-radius:6px;background:var(--line);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--g);transition:width .2s}
+.meter.over .bar i{background:var(--bad)}.meter.over .top{color:var(--bad);font-weight:700}
+.result{border-radius:6px;padding:18px;text-align:center;background:var(--g-soft)}
+.result.bad{background:var(--bad-soft);color:var(--bad)}
+.result .big{font-size:52px}
+.result.bad .big{color:var(--bad)}
+.shout{font-family:var(--f-num);font-size:30px;font-weight:600}
+.small{font-size:14px;color:var(--muted)}
+
+.live{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:700;padding:6px 12px;border-radius:999px;background:var(--card);color:var(--muted)}
+.live i{width:10px;height:10px;border-radius:50%;background:var(--muted)}
+.live.on{color:var(--g)}.live.on i{background:var(--g);animation:pulse 1.6s infinite}
+.live.off{color:var(--bad)}.live.off i{background:var(--bad)}
+@keyframes pulse{50%{opacity:.35}}
+.pin{font-family:var(--f-num);font-size:30px;font-weight:600;color:var(--dg);letter-spacing:.08em}
+.lobby{display:flex;flex-wrap:wrap;gap:8px;min-height:10px}
+.chip{background:var(--bg);border:2px solid var(--g);color:var(--dg);font-weight:700;border-radius:999px;padding:6px 14px;animation:pop .45s cubic-bezier(.2,1.6,.4,1)}
+@keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
+tr.new td{animation:flash 1.4s ease-out}
+@keyframes flash{0%{background:var(--g);color:#fff}100%{}}
+.sendbar{display:flex;flex-direction:column;gap:8px}
+.sendbar .btn{font-size:20px;padding:14px}
+@media (max-width:820px){.game,.lin{grid-template-columns:1fr}.entry{grid-template-columns:1fr 1fr}.entry .nm{grid-column:1 / span 2}}
+@media (prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+
+<!-- ===================== BEAMER ===================== -->
+<div class="wrap" id="beamer">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <div class="cat">Teil 2 · Exakte Verfahren · Mensa HTW, Montag</div>
+    <h1>Küchenchef gegen Solver</h1>
+    <div class="qa"><b>Wer plant mehr Gewinn mit Risotto und Grießbrei?</b>&nbsp; <span>Ihr gegen den Computer.</span></div>
+  </div>
+
+  <div class="tabs" role="tablist">
+    <button class="tab" role="tab" id="t-spiel" aria-selected="true" data-v="spiel"><span class="n">1</span>Spiel</button>
+    <button class="tab" role="tab" id="t-lineal" aria-selected="false" data-v="lineal"><span class="n">2</span>Lineal</button>
+    <button class="tab" role="tab" id="t-solver" aria-selected="false" data-v="solver"><span class="n">3</span>Solver</button>
+  </div>
+
+  <!-- 1 Spiel -->
+  <section id="v-spiel" class="game">
+    <div class="card qrbox">
+      <h3>Handy raus</h3>
+      <div id="qr" aria-label="QR-Code zur Handy-Seite"></div>
+      <div class="small num" id="qrurl" style="word-break:break-all"></div>
+      <div class="rules">
+        <div><span>Risotto</span><span class="num">4 € · Kessel 2 · Vorb. 1</span></div>
+        <div><span>Grießbrei</span><span class="num">3 € · Kessel 1 · Vorb. 3</span></div>
+        <div><span>Kessel</span><span class="num">max. 120 Min</span></div>
+        <div><span>Vorbereitung</span><span class="num">max. 182 Min</span></div>
+        <div><span>Pilze</span><span class="num">max. 50 Risotto</span></div>
+      </div>
+      <div class="small">Spiel-PIN</div><div class="pin" id="pinview">3011</div><div class="small">Nur ganze Portionen. 60 Sekunden.</div>
+    </div>
+
+    <div class="card" style="display:flex;flex-direction:column;gap:14px;min-width:0">
+      <div class="lbhead">
+        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap"><h3>Rangliste</h3><span class="live" id="live"><i></i><span>Verbinde …</span></span></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn ghost" id="timer">60 s starten</button>
+          <button class="btn ghost" id="round">Neue Runde</button>
+          <button class="btn" id="reveal">Solver aufdecken</button>
+        </div>
+      </div>
+      <div><div class="small" id="lobbyinfo">Im Spiel: 0 Köchinnen und Köche</div><div class="lobby" id="lobby"></div></div>
+      <form class="entry" id="entry" autocomplete="off">
+        <label class="nm">Name<input type="text" id="e-name" maxlength="18" placeholder="z. B. Lisa"></label>
+        <label>Risotto<input type="number" id="e-a" min="0" max="200" step="1" inputmode="numeric"></label>
+        <label>Grießbrei<input type="number" id="e-b" min="0" max="200" step="1" inputmode="numeric"></label>
+        <button class="btn" type="submit">Eintragen</button>
+      </form>
+      <div style="overflow-x:auto">
+        <table>
+          <thead><tr><th>#</th><th>Name</th><th>Plan</th><th class="r">Gewinn</th><th>Prüfung</th><th></th></tr></thead>
+          <tbody id="lb"></tbody>
+        </table>
+      </div>
+      <div class="small">Pläne vom Handy erscheinen sofort. Falls das Netz hakt: Zurufe hier eintippen. Unmögliche Pläne werden rot.</div>
+    </div>
+  </section>
+
+  <!-- 2 Lineal -->
+  <section id="v-lineal" class="lin" hidden>
+    <div class="card" style="min-width:0">
+      <svg id="plot" viewBox="0 0 540 430" role="img" aria-label="Erlaubte Pläne mit verschiebbarer Gewinnlinie"></svg>
+    </div>
+    <div class="card slider">
+      <div class="cat">Die Gewinn-Linie 4·Risotto + 3·Grießbrei</div>
+      <div class="big num" id="cval">150 €</div>
+      <label for="c" class="small">Schieb das Lineal nach oben</label>
+      <input type="range" id="c" min="0" max="340" step="0.4" value="150">
+      <div class="state ok" id="cstate">Viele Pläne schaffen das.</div>
+      <div class="small" id="cnote">Alle Punkte auf der Linie bringen gleich viel Geld. Grüne Fläche = was die Küche schafft. Punkte = eure Pläne.</div>
+      <button class="btn ghost" id="snap">Zur letzten Ecke springen</button>
+    </div>
+  </section>
+
+  <!-- 3 Solver -->
+  <section id="v-solver" hidden style="display:flex;flex-direction:column;gap:16px">
+    <div class="solverbar">
+      <button class="btn" id="next">Nächster Schritt</button>
+      <button class="btn ghost" id="reset">Von vorn</button>
+      <span class="small" id="stepinfo">Schritt 0 von 4 · Pfeiltaste → geht auch</span>
+    </div>
+    <div class="tree">
+      <div class="node root hide" id="n0">
+        <span class="k">Knoten 0 · LP-Relaxation (ohne Ganzzahl-Regel)</span>
+        <span class="v">35,6 | 48,8 → 288,80 €</span>
+        <span class="t">Nicht kochbar. Aber: mehr als 288,80 € geht sicher nicht. Das ist die <b>Schranke</b>.</span>
+      </div>
+      <div class="branch hide node" id="b1" style="background:transparent">Risotto ≤ 35</div>
+      <div class="branch hide node" id="b2" style="background:transparent">Risotto ≥ 36</div>
+      <div class="node hide" id="n1">
+        <span class="k">Knoten 1</span>
+        <span class="v">35 | 49 → 287 €</span>
+        <span class="t">Ganzzahlig. Beste bisher. Gap (288,80 − 287) / 287 ≈ 0,6 %.</span>
+      </div>
+      <div class="node hide" id="n2">
+        <span class="k">Knoten 2</span>
+        <span class="v">36 | 48 → 288 €</span>
+        <span class="t">Ganzzahlig und besser. Kein Ast mehr offen.</span>
+      </div>
+    </div>
+    <div class="verdict hide node" id="verdict"></div>
+  </section>
+</div>
+
+<!-- ===================== HANDY ===================== -->
+<div class="phone" id="phone" hidden>
+  <form class="card" id="join" style="display:flex;flex-direction:column;gap:12px" autocomplete="off">
+    <div class="cat">Mensa HTW · Montag</div>
+    <h1>Küchenchef gegen Solver</h1>
+    <label for="j-name" style="font-weight:700">Dein Spielname</label>
+    <input type="text" id="j-name" maxlength="18" placeholder="z. B. Lisa" style="font-size:22px">
+    <button class="btn" type="submit" style="font-size:20px;padding:14px">Los geht's</button>
+  </form>
+  <div id="play" hidden style="display:flex;flex-direction:column;gap:16px">
+  <div style="display:flex;flex-direction:column;gap:4px">
+    <div class="cat" id="p-who">Mensa HTW · Montag</div>
+    <h1>Dein Küchenplan</h1>
+    <div class="small">Schieb die Regler. Ganze Portionen, mehr Gewinn ist besser.</div>
+  </div>
+  <div class="card dish">
+    <div class="drow"><b>Pilzrisotto <span class="small num">4 € pro Portion</span></b><span class="dval num" id="v-a">0</span></div>
+    <input type="range" id="p-a" min="0" max="60" step="1" value="0" aria-label="Portionen Risotto">
+    <div class="row"><button class="step" data-d="a" data-s="-1" aria-label="Risotto minus">−</button><span class="small">fein einstellen</span><button class="step" data-d="a" data-s="1" aria-label="Risotto plus">+</button></div>
+  </div>
+  <div class="card dish">
+    <div class="drow"><b>Grießbrei <span class="small num">3 € pro Portion</span></b><span class="dval num" id="v-b">0</span></div>
+    <input type="range" id="p-b" min="0" max="70" step="1" value="0" aria-label="Portionen Grießbrei">
+    <div class="row"><button class="step" data-d="b" data-s="-1" aria-label="Grießbrei minus">−</button><span class="small">fein einstellen</span><button class="step" data-d="b" data-s="1" aria-label="Grießbrei plus">+</button></div>
+  </div>
+  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+    <div class="meter" id="m-k"><div class="top"><span>Kessel</span><span class="num"></span></div><div class="bar"><i></i></div></div>
+    <div class="meter" id="m-v"><div class="top"><span>Vorbereitung</span><span class="num"></span></div><div class="bar"><i></i></div></div>
+    <div class="meter" id="m-p"><div class="top"><span>Pilze</span><span class="num"></span></div><div class="bar"><i></i></div></div>
+  </div>
+  <div class="result" id="p-res"><div class="big num" id="p-eur">0 €</div><div id="p-msg">Leg los.</div></div>
+  <div class="sendbar">
+    <button class="btn" id="send" type="button">Plan an den Beamer schicken</button>
+    <div class="small" id="sendmsg" style="text-align:center">Du kannst danach weiter verbessern und neu schicken.</div>
+  </div>
+  <div class="card" style="text-align:center;display:flex;flex-direction:column;gap:4px">
+    <span class="small">Falls das Senden nicht klappt: ruf deinen Plan rein</span>
+    <span class="shout" id="p-shout">0 | 0</span>
+  </div>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+(function(){
+// ---------- Modell ----------
+const CAP={k:120,v:182,p:50};
+function check(a,b){
+  const k=2*a+b, v=a+3*b, eur=4*a+3*b, why=[];
+  if(!Number.isInteger(a)||!Number.isInteger(b)||a<0||b<0) why.push("nur ganze Portionen");
+  if(k>CAP.k) why.push("Kessel übergekocht ("+k+" Min)");
+  if(v>CAP.v) why.push("Vorbereitung nicht geschafft ("+v+" Min)");
+  if(a>CAP.p) why.push("Pilze alle");
+  return {k,v,eur,ok:why.length===0,why};
+}
+const fmt=n=>n.toLocaleString("de-DE",{minimumFractionDigits:Number.isInteger(n)?0:2,maximumFractionDigits:2})+" €";
+const store={get(k,d){try{const s=localStorage.getItem(k);return s?JSON.parse(s):d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+// ---------- Ansicht wählen ----------
+const QS=new URLSearchParams(location.search);
+const PIN=(QS.get("pin")||"3011").replace(/[^0-9]/g,"").slice(0,6)||"3011";
+const TOPIC="kuechenchef-htw-k7q2-"+PIN;
+const NTFY="https://ntfy.sh/"+TOPIC;
+const isPhone=()=>location.hash==="#handy"||QS.has("pin");
+function route(){
+  document.getElementById("beamer").hidden=isPhone();
+  document.getElementById("phone").hidden=!isPhone();
+}
+window.addEventListener("hashchange",route); route();
+
+// ---------- HANDY ----------
+const pa=document.getElementById("p-a"), pb=document.getElementById("p-b");
+function meter(id,val,cap){
+  const m=document.getElementById(id);
+  m.querySelector(".num").textContent=val+" / "+cap;
+  m.querySelector("i").style.width=Math.min(100,val/cap*100)+"%";
+  m.classList.toggle("over",val>cap);
+}
+function phoneRender(){
+  const a=Math.max(0,Math.round(+pa.value||0)), b=Math.max(0,Math.round(+pb.value||0));
+  const r=check(a,b);
+  meter("m-k",r.k,CAP.k); meter("m-v",r.v,CAP.v); meter("m-p",a,CAP.p);
+  document.getElementById("p-eur").textContent=r.ok?fmt(r.eur):"✗";
+  document.getElementById("p-msg").textContent=r.ok?(r.eur===0?"Leg los.":"Machbar. Geht noch mehr?"):r.why.join(" · ");
+  document.getElementById("p-res").classList.toggle("bad",!r.ok);
+  document.getElementById("p-shout").textContent=a+" | "+b;
+  document.getElementById("v-a").textContent=a; document.getElementById("v-b").textContent=b;
+}
+function joinShow(name){
+  document.getElementById("join").hidden=!!name; document.getElementById("play").hidden=!name;
+  if(name) document.getElementById("p-who").textContent="Küchenchef "+name;
+}
+document.getElementById("join").addEventListener("submit",e=>{
+  e.preventDefault(); const n=document.getElementById("j-name").value.trim().slice(0,18);
+  if(!n){document.getElementById("j-name").focus();return;}
+  store.set("ks-me",n); joinShow(n); sendLive({n,join:1});
+});
+const ME=store.get("ks-me","");
+joinShow(ME); if(ME&&isPhone()) sendLive({n:ME,join:1});
+function myId(){let id=store.get("ks-id","");if(!id){id=Math.random().toString(36).slice(2,10);store.set("ks-id",id);}return id;}
+function sendLive(o){
+  o.id=myId();
+  return fetch(NTFY,{method:"POST",body:JSON.stringify(o)}).then(r=>{if(!r.ok)throw new Error(r.status);return true;});
+}
+const sendBtn=document.getElementById("send"), sendMsg=document.getElementById("sendmsg");
+sendBtn.addEventListener("click",()=>{
+  const a=Math.round(+pa.value||0), b=Math.round(+pb.value||0);
+  sendBtn.disabled=true; sendMsg.textContent="Sende …";
+  sendLive({n:store.get("ks-me","Gast"),a,b}).then(()=>{
+    sendMsg.textContent="Gesendet: "+a+" | "+b+". Schau auf den Beamer!";
+  }).catch(()=>{sendMsg.textContent="Senden hat nicht geklappt. Ruf deinen Plan rein.";})
+  .finally(()=>setTimeout(()=>{sendBtn.disabled=false;},3000));
+});
+document.querySelectorAll(".step").forEach(btn=>btn.addEventListener("click",()=>{
+  const inp=btn.dataset.d==="a"?pa:pb; inp.value=Math.min(+inp.max,Math.max(0,(+inp.value||0)+(+btn.dataset.s))); phoneRender();
+}));
+[pa,pb].forEach(i=>i.addEventListener("input",phoneRender));
+phoneRender();
+
+// ---------- BEAMER: Reiter ----------
+const views=["spiel","lineal","solver"]; let view="spiel";
+function show(v){view=v;views.forEach(x=>{
+  document.getElementById("v-"+x).hidden=x!==v;
+  document.getElementById("t-"+x).setAttribute("aria-selected",x===v);
+}); if(v==="lineal") drawPlot();}
+document.querySelectorAll(".tab").forEach(t=>t.addEventListener("click",()=>show(t.dataset.v)));
+
+// ---------- QR ----------
+const SHARE_URL=location.origin+location.pathname+"?pin="+PIN;
+document.getElementById("pinview").textContent=PIN;
+document.getElementById("qrurl").textContent=SHARE_URL.replace("https://","");
+try{ if(window.QRCode) new QRCode(document.getElementById("qr"),{text:SHARE_URL,width:440,height:440,correctLevel:QRCode.CorrectLevel.M}); }catch(e){}
+
+// ---------- Rangliste ----------
+let plans=store.get("ks-plans",[]);   // von Hand eingetragen
+let live={};                            // vom Handy: id -> {name,a,b,t}
+let freshId=null;
+const lb=document.getElementById("lb");
+function allPlans(){
+  const hand=plans.map((p,i)=>({...p,i}));
+  const fromLive=Object.keys(live).filter(id=>live[id].a!==undefined).map(id=>({name:live[id].name,a:live[id].a,b:live[id].b,lid:id}));
+  return hand.concat(fromLive);
+}
+function sorted(){return allPlans().map(p=>({...p,r:check(p.a,p.b)})).sort((x,y)=>(y.r.ok-x.r.ok)||(y.r.eur-x.r.eur));}
+let revealed=false;
+function renderLB(){
+  lb.textContent="";
+  const rows=sorted();
+  if(!rows.length&&!revealed){const tr=document.createElement("tr");const td=document.createElement("td");td.colSpan=6;td.className="empty";td.textContent="Noch keine Pläne. Wer traut sich zuerst?";tr.append(td);lb.append(tr);}
+  if(revealed){addRow({name:"Solver",a:36,b:48,r:check(36,48)},"★","solver");}
+  let rank=0;
+  rows.forEach((p,idx)=>{ if(p.r.ok) rank++; addRow(p,p.r.ok?rank:"–",(p.r.ok?(rank===1?"top":""):"bad")+(p.lid&&p.lid===freshId?" new":""),p.i,p.lid); });
+  drawDots();
+}
+function addRow(p,rank,cls,idx,lid){
+  const tr=document.createElement("tr"); if(cls) tr.className=cls;
+  const cells=[String(rank),p.name,p.a+" | "+p.b,p.r.ok?fmt(p.r.eur):"–",p.r.ok?"✓ machbar":"✗ "+p.r.why.join(", ")];
+  cells.forEach((c,j)=>{const td=document.createElement("td");td.textContent=c;if(j===2||j===3)td.classList.add("num");if(j===3)td.classList.add("r");tr.append(td);});
+  const td=document.createElement("td");
+  if(idx!==undefined||lid){const b=document.createElement("button");b.className="del";b.textContent="×";b.setAttribute("aria-label","Plan löschen");b.onclick=()=>{if(lid){live[lid].a=undefined;}else{plans.splice(idx,1);store.set("ks-plans",plans);}renderLB();};td.append(b);}
+  tr.append(td); lb.append(tr);
+}
+document.getElementById("entry").addEventListener("submit",e=>{
+  e.preventDefault();
+  const n=document.getElementById("e-name"), a=document.getElementById("e-a"), b=document.getElementById("e-b");
+  if(a.value===""||b.value==="") {a.focus();return;}
+  plans.push({name:(n.value.trim()||"Gast "+(plans.length+1)).slice(0,18),a:+a.value,b:+b.value});
+  store.set("ks-plans",plans); n.value="";a.value="";b.value=""; n.focus(); renderLB();
+});
+document.getElementById("reveal").addEventListener("click",()=>{revealed=true;renderLB();});
+
+// Timer
+let tH=null;
+document.getElementById("timer").addEventListener("click",function(){
+  if(tH){clearInterval(tH);tH=null;this.textContent="60 s starten";return;}
+  let s=60; this.textContent=s+" s"; const el=this;
+  tH=setInterval(()=>{s--; el.textContent=s>0?s+" s":"Zeit um!"; if(s<=0){clearInterval(tH);tH=null;setTimeout(()=>el.textContent="60 s starten",4000);}},1000);
+});
+
+// ---------- Lineal (SVG) ----------
+const svg=document.getElementById("plot"), NS="http://www.w3.org/2000/svg";
+const X0=56,X1=520,Y0=380,Y1=20, XM=70, YM=80;
+const sx=x=>X0+x/XM*(X1-X0), sy=y=>Y0-y/YM*(Y0-Y1);
+const POLY=[[0,0],[50,0],[50,20],[35.6,48.8],[0,182/3]];
+function el(t,attrs,parent){const e=document.createElementNS(NS,t);for(const k in attrs)e.setAttribute(k,attrs[k]);(parent||svg).append(e);return e;}
+let lineEl,dotsG,optEl;
+function drawPlot(){
+  if(svg.childNodes.length){updateLine();return;}
+  el("rect",{x:X0,y:Y1,width:X1-X0,height:Y0-Y1},el("clipPath",{id:"cp"}));
+  // Gitter + Achsen
+  for(let x=0;x<=XM;x+=10){el("line",{x1:sx(x),x2:sx(x),y1:Y0,y2:Y1,stroke:"var(--line)","stroke-width":1});el("text",{x:sx(x),y:Y0+20,"text-anchor":"middle","font-size":13,fill:"var(--muted)","font-family":"IBM Plex Mono, monospace"}).textContent=x;}
+  for(let y=0;y<=YM;y+=10){el("line",{x1:X0,x2:X1,y1:sy(y),y2:sy(y),stroke:"var(--line)","stroke-width":1});el("text",{x:X0-8,y:sy(y)+4,"text-anchor":"end","font-size":13,fill:"var(--muted)","font-family":"IBM Plex Mono, monospace"}).textContent=y;}
+  el("text",{x:X1,y:Y0+38,"text-anchor":"end","font-size":14,"font-weight":700,fill:"var(--ink)"}).textContent="Risotto";
+  el("text",{x:X0,y:Y1-6,"font-size":14,"font-weight":700,fill:"var(--ink)"}).textContent="Grießbrei";
+  // Fläche
+  el("polygon",{points:POLY.map(p=>sx(p[0])+","+sy(p[1])).join(" "),fill:"var(--g-soft)",stroke:"none"});
+  const g=el("g",{"clip-path":"url(#cp)"});
+  el("line",{x1:sx(0),y1:sy(120),x2:sx(60),y2:sy(0),stroke:"var(--dg)","stroke-width":3},g);
+  el("line",{x1:sx(0),y1:sy(182/3),x2:sx(182),y2:sy(0),stroke:"var(--g)","stroke-width":3},g);
+  el("line",{x1:sx(50),y1:sy(0),x2:sx(50),y2:sy(YM),stroke:"var(--muted)","stroke-width":2,"stroke-dasharray":"6 5"},g);
+  el("text",{x:sx(55),y:sy(12),"font-size":14,"font-weight":700,fill:"var(--dg)"}).textContent="Kessel 120";
+  el("text",{x:sx(52),y:sy(70),"font-size":14,"font-weight":700,fill:"var(--muted)"}).textContent="Pilze 50";
+  el("text",{x:sx(3),y:sy(64),"font-size":14,"font-weight":700,fill:"var(--g)"}).textContent="Vorbereitung 182";
+  dotsG=el("g",{});
+  lineEl=el("line",{stroke:"var(--bad)","stroke-width":4,"stroke-linecap":"round"},g);
+  optEl=el("g",{opacity:0});
+  el("circle",{cx:sx(35.6),cy:sy(48.8),r:9,fill:"var(--bad)"},optEl);
+  el("text",{x:sx(35.6)+14,y:sy(48.8)-12,"font-size":15,"font-weight":800,fill:"var(--bad)","font-family":"IBM Plex Mono, monospace"},optEl).textContent="35,6 | 48,8";
+  drawDots(); updateLine();
+}
+function drawDots(){
+  if(!dotsG) return; dotsG.textContent="";
+  allPlans().forEach(p=>{const r=check(p.a,p.b); if(p.a>XM||p.b>YM) return;
+    el("circle",{cx:sx(p.a),cy:sy(p.b),r:6,fill:r.ok?"var(--dg)":"var(--bad)",stroke:"var(--bg)","stroke-width":2},dotsG);});
+}
+const cIn=document.getElementById("c");
+const MAXC=4*35.6+3*48.8; // 288,8
+function updateLine(){
+  if(!lineEl) return;
+  const c=+cIn.value;
+  // Linie 4x+3y=c im Bereich
+  lineEl.setAttribute("x1",sx(0));lineEl.setAttribute("y1",sy(c/3));
+  lineEl.setAttribute("x2",sx(c/4));lineEl.setAttribute("y2",sy(0));
+  document.getElementById("cval").textContent=fmt(Math.round(c*100)/100);
+  const st=document.getElementById("cstate"), note=document.getElementById("cnote");
+  const near=Math.abs(c-MAXC)<0.5;
+  optEl.setAttribute("opacity",near||c>MAXC?1:0);
+  if(near){st.className="state edge";st.textContent="Nur noch eine Ecke: 35,6 Risotto | 48,8 Grießbrei.";note.textContent="Das ist das LP-Optimum, 288,80 €. Die Linie berührt die Fläche nur noch an dieser Ecke. Darum liegt die beste Lösung immer in einer Ecke.";}
+  else if(c>MAXC){st.className="state out";st.textContent="Kein Plan schafft das mehr.";note.textContent="Die Linie hat die grüne Fläche verlassen. Mehr als 288,80 € geht nicht, auch nicht mit halben Portionen.";}
+  else{st.className="state ok";st.textContent=c<200?"Viele Pläne schaffen das.":"Es wird eng.";note.textContent="Alle Punkte auf der Linie bringen gleich viel Geld. Grüne Fläche = was die Küche schafft. Punkte = eure Pläne.";}
+}
+cIn.addEventListener("input",updateLine);
+document.getElementById("snap").addEventListener("click",()=>{cIn.value=MAXC;updateLine();});
+
+// ---------- Solver ----------
+const STEPS=[["n0"],["b1","n1"],["b2","n2"],["verdict"]];
+let step=0;
+function best(){const ok=sorted().filter(p=>p.r.ok);return ok.length?ok[0]:null;}
+function renderSolver(){
+  ["n0","b1","b2","n1","n2","verdict"].forEach(id=>document.getElementById(id).classList.add("hide"));
+  for(let i=0;i<step;i++) STEPS[i].forEach(id=>document.getElementById(id).classList.remove("hide"));
+  document.getElementById("n1").classList.toggle("best",step===2);
+  document.getElementById("n2").classList.toggle("best",step>=3);
+  const b=best(), v=document.getElementById("verdict");
+  v.textContent="Bewiesen optimal: 36 Risotto | 48 Grießbrei = 288 €. Drei Rechnungen statt aller Möglichkeiten."+(b?" Bester im Saal: "+b.name+" mit "+fmt(b.r.eur)+(b.r.eur>=288?". Respekt, gleichauf mit dem Solver!":"."):"");
+  document.getElementById("stepinfo").textContent="Schritt "+step+" von 4 · Pfeiltaste → geht auch";
+  document.getElementById("next").disabled=step>=4;
+}
+document.getElementById("next").addEventListener("click",()=>{if(step<4){step++;renderSolver();}});
+document.getElementById("reset").addEventListener("click",()=>{step=0;renderSolver();});
+document.addEventListener("keydown",e=>{
+  if(isPhone()||e.target.tagName==="INPUT") return;
+  if(view==="solver"&&(e.key==="ArrowRight"||e.key==="PageDown"||e.key===" ")){e.preventDefault();if(step<4){step++;renderSolver();}}
+  if(view==="solver"&&(e.key==="ArrowLeft"||e.key==="PageUp")){e.preventDefault();if(step>0){step--;renderSolver();}}
+});
+
+renderLB(); renderSolver();
+
+// ---------- Live-Verbindung (Beamer) ----------
+const liveEl=document.getElementById("live");
+function liveState(cls,txt){liveEl.className="live "+cls;liveEl.lastChild.textContent=txt;}
+const lobby=document.getElementById("lobby");
+function renderLobby(){
+  const ids=Object.keys(live);
+  document.getElementById("lobbyinfo").textContent="Im Spiel: "+ids.length+(ids.length===1?" Koch":" Köchinnen und Köche");
+  const have=new Set([...lobby.children].map(c=>c.dataset.id));
+  ids.forEach(id=>{ if(have.has(id)){lobby.querySelector('[data-id="'+id+'"]').textContent=live[id].name;return;}
+    const c=document.createElement("span");c.className="chip";c.dataset.id=id;c.textContent=live[id].name;lobby.append(c);});
+  [...lobby.children].forEach(c=>{if(!live[c.dataset.id])c.remove();});
+}
+function onMsg(txt){
+  let o; try{o=JSON.parse(txt);}catch(e){return;}
+  if(!o||typeof o.id!=="string") return;
+  const id=o.id.slice(0,16), name=String(o.n||"Gast").replace(/\s+/g," ").trim().slice(0,18)||"Gast";
+  const cur=live[id]||{name};
+  cur.name=name;
+  if(o.a!==undefined&&o.b!==undefined){
+    const a=Math.round(+o.a), b=Math.round(+o.b);
+    if(Number.isFinite(a)&&Number.isFinite(b)&&a>=0&&b>=0&&a<1000&&b<1000){cur.a=a;cur.b=b;freshId=id;}
+  }
+  live[id]=cur; renderLobby(); renderLB();
+  setTimeout(()=>{if(freshId===id){freshId=null;}},1500);
+}
+let es=null;
+function connect(){
+  if(isPhone()||!window.EventSource) { if(!isPhone()) liveState("off","Kein Live-Empfang: Zurufe eintippen"); return; }
+  if(es) es.close();
+  let since=store.get("ks-since-"+PIN,0);
+  if(!since){since=Math.floor(Date.now()/1000);store.set("ks-since-"+PIN,since);}
+  es=new EventSource(NTFY+"/sse?since="+since);
+  es.onopen=()=>liveState("on","Live · PIN "+PIN);
+  es.onmessage=e=>{try{const m=JSON.parse(e.data); if(m.event==="message") onMsg(m.message);}catch(err){}};
+  es.onerror=()=>liveState("off","Verbindung weg, versuche neu …");
+}
+document.getElementById("round").addEventListener("click",()=>{
+  store.set("ks-since-"+PIN,Math.floor(Date.now()/1000));
+  live={}; plans=[]; store.set("ks-plans",plans); revealed=false; freshId=null;
+  renderLobby(); renderLB(); connect();
+});
+connect();
+if(location.hash==="#lineal"||location.hash==="#solver") show(location.hash.slice(1));
+})();
+</script>
+</body>
+</html>
