@@ -351,7 +351,19 @@ function sendLive(o){
   return fetch(NTFY,{method:"POST",body:JSON.stringify(o)}).then(r=>{if(!r.ok)throw new Error(r.status);return true;});
 }
 const sendBtn=document.getElementById("send"), sendMsg=document.getElementById("sendmsg");
-function sentRecently(){return Date.now()-store.get("ks-sent",0)<10*60*1000;}
+function sentRecently(){return Date.now()-store.get("ks-sent",0)<3*60*60*1000;}
+function unlockSend(){store.set("ks-sent",0);sendBtn.disabled=false;sendBtn.textContent="Plan an den Beamer schicken";
+  [pa,pb].forEach(i=>i.disabled=false);document.querySelectorAll(".step").forEach(b=>b.disabled=false);
+  sendMsg.textContent="Neue Runde! Plan neu einstellen und abschicken.";}
+// Handy hört auf "Neue Runde" vom Beamer
+function onReset(t){ if(!EASY&&store.get("ks-sent",0)&&t*1000>store.get("ks-sent",0)) unlockSend(); }
+if(isPhone()){
+  fetch(NTFY+"/json?poll=1&since=3h").then(r=>r.text()).then(txt=>{
+    txt.split("\n").forEach(l=>{try{const m=JSON.parse(l);const o=JSON.parse(m.message);if(o.reset)onReset(m.time);}catch(e){}});
+  }).catch(()=>{});
+  if(window.EventSource){const pes=new EventSource(NTFY+"/sse");
+    pes.onmessage=e=>{try{const m=JSON.parse(e.data);if(m.event!=="message")return;const o=JSON.parse(m.message);if(o.reset)onReset(m.time);}catch(err){}};}
+}
 function lockSend(){sendBtn.disabled=true;sendBtn.textContent="Plan abgegeben";
   [pa,pb].forEach(i=>i.disabled=true);document.querySelectorAll(".step").forEach(b=>b.disabled=true);}
 if(!EASY&&sentRecently()){lockSend();sendMsg.textContent="Dein Plan ist abgegeben. Schau auf den Beamer!";}
@@ -523,7 +535,7 @@ function renderLobby(){
 }
 function onMsg(txt){
   let o; try{o=JSON.parse(txt);}catch(e){return;}
-  if(!o||typeof o.id!=="string") return;
+  if(!o||typeof o.id!=="string"||o.reset) return;
   const id=o.id.slice(0,16), name=String(o.n||"Gast").replace(/\s+/g," ").trim().slice(0,18)||"Gast";
   const cur=live[id]||{name};
   cur.name=name;
@@ -547,6 +559,7 @@ function connect(){
 }
 document.getElementById("round").addEventListener("click",()=>{
   store.set("ks-since-"+PIN,Math.floor(Date.now()/1000));
+  fetch(NTFY,{method:"POST",body:JSON.stringify({id:"beamer",reset:1})}).catch(()=>{});
   live={}; plans=[]; store.set("ks-plans",plans); revealed=false; freshId=null;
   renderLobby(); renderLB(); connect();
 });
