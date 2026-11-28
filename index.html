@@ -116,6 +116,9 @@ input[type=range]{width:100%;accent-color:var(--g)}
 @keyframes pop{0%{transform:scale(.3);opacity:0}100%{transform:scale(1);opacity:1}}
 tr.new td{animation:flash 1.4s ease-out}
 @keyframes flash{0%{background:var(--g);color:#fff}100%{}}
+html.hard .easyonly{display:none!important}
+html.easy .hardonly{display:none!important}
+.step:disabled{opacity:.4}
 .sendbar{display:flex;flex-direction:column;gap:8px}
 .sendbar .btn{font-size:20px;padding:14px}
 @media (max-width:820px){.game,.lin{grid-template-columns:1fr}.entry{grid-template-columns:1fr 1fr}.entry .nm{grid-column:1 / span 2}}
@@ -251,15 +254,24 @@ tr.new td{animation:flash 1.4s ease-out}
     <input type="range" id="p-b" min="0" max="70" step="1" value="0" aria-label="Portionen Grießbrei">
     <div class="row"><button class="step" data-d="b" data-s="-1" aria-label="Grießbrei minus">−</button><span class="small">fein einstellen</span><button class="step" data-d="b" data-s="1" aria-label="Grießbrei plus">+</button></div>
   </div>
-  <div class="card" style="display:flex;flex-direction:column;gap:12px">
+  <div class="card hardonly" style="display:flex;flex-direction:column;gap:8px">
+    <b>Die Küche schafft</b>
+    <div class="rules">
+      <div><span>Kessel: max. 120 Min</span><span class="num">Risotto 2 · Grießbrei 1</span></div>
+      <div><span>Vorbereitung: max. 182 Min</span><span class="num">Risotto 1 · Grießbrei 3</span></div>
+      <div><span>Pilze</span><span class="num">max. 50 Risotto</span></div>
+    </div>
+    <div class="small">Kopfrechnen erlaubt, Taschenrechner auch. Du hast nur einen Versuch.</div>
+  </div>
+  <div class="card easyonly" style="display:flex;flex-direction:column;gap:12px">
     <div class="meter" id="m-k"><div class="top"><span>Kessel</span><span class="num"></span></div><div class="bar"><i></i></div></div>
     <div class="meter" id="m-v"><div class="top"><span>Vorbereitung</span><span class="num"></span></div><div class="bar"><i></i></div></div>
     <div class="meter" id="m-p"><div class="top"><span>Pilze</span><span class="num"></span></div><div class="bar"><i></i></div></div>
   </div>
-  <div class="result" id="p-res"><div class="big num" id="p-eur">0 €</div><div id="p-msg">Leg los.</div></div>
+  <div class="result easyonly" id="p-res"><div class="big num" id="p-eur">0 €</div><div id="p-msg">Leg los.</div></div>
   <div class="sendbar">
     <button class="btn" id="send" type="button">Plan an den Beamer schicken</button>
-    <div class="small" id="sendmsg" style="text-align:center">Du kannst danach weiter verbessern und neu schicken.</div>
+    <div class="small" id="sendmsg" style="text-align:center"><span class="easyonly">Du kannst danach weiter verbessern und neu schicken.</span><span class="hardonly">Ob dein Plan klappt, siehst du erst auf dem Beamer.</span></div>
   </div>
   <div class="card" style="text-align:center;display:flex;flex-direction:column;gap:4px">
     <span class="small">Falls das Senden nicht klappt: ruf deinen Plan rein</span>
@@ -289,6 +301,8 @@ const QS=new URLSearchParams(location.search);
 const PIN=(QS.get("pin")||"3011").replace(/[^0-9]/g,"").slice(0,6)||"3011";
 const TOPIC="kuechenchef-htw-k7q2-"+PIN;
 const NTFY="https://ntfy.sh/"+TOPIC;
+const EASY=QS.get("modus")==="leicht";
+document.documentElement.classList.add(EASY?"easy":"hard");
 const isPhone=()=>location.hash==="#handy"||QS.has("pin");
 function route(){
   document.getElementById("beamer").hidden=isPhone();
@@ -331,13 +345,18 @@ function sendLive(o){
   return fetch(NTFY,{method:"POST",body:JSON.stringify(o)}).then(r=>{if(!r.ok)throw new Error(r.status);return true;});
 }
 const sendBtn=document.getElementById("send"), sendMsg=document.getElementById("sendmsg");
+function sentRecently(){return Date.now()-store.get("ks-sent",0)<10*60*1000;}
+function lockSend(){sendBtn.disabled=true;sendBtn.textContent="Plan abgegeben";
+  [pa,pb].forEach(i=>i.disabled=true);document.querySelectorAll(".step").forEach(b=>b.disabled=true);}
+if(!EASY&&sentRecently()){lockSend();sendMsg.textContent="Dein Plan ist abgegeben. Schau auf den Beamer!";}
 sendBtn.addEventListener("click",()=>{
   const a=Math.round(+pa.value||0), b=Math.round(+pb.value||0);
   sendBtn.disabled=true; sendMsg.textContent="Sende …";
   sendLive({n:store.get("ks-me","Gast"),a,b}).then(()=>{
     sendMsg.textContent="Gesendet: "+a+" | "+b+". Schau auf den Beamer!";
   }).catch(()=>{sendMsg.textContent="Senden hat nicht geklappt. Ruf deinen Plan rein.";})
-  .finally(()=>setTimeout(()=>{sendBtn.disabled=false;},3000));
+  .then(()=>{ if(!EASY&&sendMsg.textContent.startsWith("Gesendet")){store.set("ks-sent",Date.now());lockSend();} })
+  .finally(()=>{ if(EASY||!sentRecently()) setTimeout(()=>{sendBtn.disabled=false;},3000); });
 });
 document.querySelectorAll(".step").forEach(btn=>btn.addEventListener("click",()=>{
   const inp=btn.dataset.d==="a"?pa:pb; inp.value=Math.min(+inp.max,Math.max(0,(+inp.value||0)+(+btn.dataset.s))); phoneRender();
